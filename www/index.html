@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoiceMemo to Text</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f7;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+        }
+        .app-container {
+            max-width: 480px; width: 100%; background: white;
+            border-radius: 24px; overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08); height: fit-content;
+        }
+        .header {
+            background: linear-gradient(135deg, #028EC5 0%, #0270A0 100%);
+            padding: 20px 24px; color: white;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .header h1 { font-size: 20px; font-weight: 700; }
+        .menu-container { position: relative; }
+        .menu-container.hidden { visibility: hidden; }
+        .menu-dots {
+            background: none; border: none; color: white;
+            font-size: 24px; cursor: pointer; padding: 4px 8px;
+            border-radius: 8px; letter-spacing: 2px; line-height: 1;
+        }
+        .menu-dots:hover { background: rgba(255,255,255,0.2); }
+        .dropdown-menu {
+            display: none; position: absolute; top: 100%; right: 0;
+            background: white; border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.15); min-width: 160px;
+            overflow: hidden; margin-top: 8px; z-index: 100;
+        }
+        .dropdown-menu.show { display: block; }
+        .dropdown-item {
+            display: block; width: 100%; padding: 14px 20px;
+            border: none; background: none; text-align: left;
+            font-size: 14px; font-weight: 500; color: #333;
+            cursor: pointer; transition: background 0.2s;
+        }
+        .dropdown-item:hover { background: #f8f9fa; }
+        .dropdown-item.danger { color: #D63694; }
+        .dropdown-item.danger:hover { background: #fce4f0; }
+        .dropdown-divider { height: 1px; background: #e9ecef; margin: 4px 0; }
+
+        .landing-page { display: none; padding: 40px 30px; }
+        .landing-page.show { display: block; }
+        .landing-hero { text-align: center; margin-bottom: 30px; }
+        .landing-hero h2 { font-size: 26px; font-weight: 700; color: #333; margin-bottom: 12px; }
+        .landing-hero p { font-size: 14px; color: #666; line-height: 1.6; }
+        .feature-list { margin: 20px 0; }
+        .feature-item { display: flex; align-items: flex-start; gap: 14px; padding: 14px 0; border-bottom: 1px solid #f0f0f0; }
+        .feature-item:last-child { border-bottom: none; }
+        .feature-number { background: #028EC5; color: white; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+        .feature-text h4 { font-size: 15px; font-weight: 600; color: #333; margin-bottom: 4px; }
+        .feature-text p { font-size: 13px; color: #666; line-height: 1.5; }
+        .auth-buttons { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
+
+        .home-page { display: none; }
+        .home-page.show { display: block; }
+        .content { padding: 30px; }
+        .status-bar { background: #f8f9fa; border-radius: 12px; padding: 14px 20px; margin-bottom: 20px; text-align: center; font-size: 14px; color: #666; border: 1px solid #e9ecef; }
+        .status-bar.recording { background: #e8f4fc; border-color: #028EC5; color: #028EC5; font-weight: 600; animation: pulse 2s infinite; }
+        .status-bar.success { background: #e8f4fc; border-color: #028EC5; color: #0270A0; }
+        .status-bar.error { background: #fce4f0; border-color: #D63694; color: #D63694; }
+        .status-bar.info { background: #e8f4fc; border-color: #028EC5; color: #0270A0; }
+        @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.7;} }
+        .mode-selector { display: flex; gap: 8px; margin-bottom: 20px; background: #f8f9fa; padding: 6px; border-radius: 12px; }
+        .mode-btn { flex: 1; padding: 10px; border: none; background: transparent; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; color: #666; transition: all 0.3s; }
+        .mode-btn.active { background: white; color: #028EC5; box-shadow: 0 2px 8px rgba(2,142,197,0.15); }
+        .button-group { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+        .btn { width: 100%; padding: 16px 24px; border: none; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.3s; }
+        .btn-primary { background: #028EC5; color: white; }
+        .btn-primary:hover:not(:disabled) { background: #0270A0; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(2,142,197,0.3); }
+        .btn-secondary { background: #6c757d; color: white; }
+        .btn-outline { background: white; color: #D63694; border: 2px solid #D63694; }
+        .btn-outline:hover:not(:disabled) { background: #fce4f0; }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .transcript-area { margin-bottom: 24px; }
+        .transcript-area label { display: block; font-size: 14px; font-weight: 600; color: #333; margin-bottom: 8px; }
+        .transcript-box { width: 100%; min-height: 140px; padding: 16px; border: 2px solid #e9ecef; border-radius: 12px; font-size: 15px; font-family: inherit; resize: vertical; background: white; }
+        .transcript-box:focus { outline: none; border-color: #028EC5; }
+        .transcript-box[readonly] { background: #f8f9fa; cursor: not-allowed; }
+        .memo-section { border-top: 1px solid #e9ecef; padding-top: 24px; }
+        .memo-section h3 { font-size: 18px; font-weight: 700; color: #333; margin-bottom: 16px; }
+        .memo-list { display: flex; flex-direction: column; gap: 12px; }
+        .memo-item { background: #f8f9fa; padding: 16px; border-radius: 12px; border-left: 4px solid #028EC5; position: relative; }
+        .memo-item p { font-size: 14px; color: #333; margin-bottom: 6px; line-height: 1.5; padding-right: 70px; word-wrap: break-word; }
+        .memo-item small { font-size: 12px; color: #888; }
+        .memo-actions { position: absolute; top: 12px; right: 12px; display: flex; gap: 4px; }
+        .memo-action-btn { background: white; border: 1px solid #e9ecef; cursor: pointer; padding: 6px; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #028EC5; transition: all 0.2s; }
+        .memo-action-btn:hover { background: #e8f4fc; color: #0270A0; }
+        .memo-action-btn.delete { color: #D63694; }
+        .memo-action-btn.delete:hover { background: #fce4f0; color: #D63694; border-color: #D63694; }
+        .memo-action-btn svg { width: 16px; height: 16px; }
+        .empty-state { text-align: center; padding: 30px 20px; color: #999; font-size: 14px; }
+        .recording-indicator { display: none; align-items: center; justify-content: center; gap: 8px; margin-bottom: 16px; }
+        .recording-indicator.active { display: flex; }
+        .recording-dot { width: 12px; height: 12px; background: #028EC5; border-radius: 50%; animation: blink 1s infinite; }
+        @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+        .info-box { background: #e8f4fc; border-left: 4px solid #028EC5; padding: 12px 16px; border-radius: 8px; font-size: 13px; color: #0270A0; margin-bottom: 16px; line-height: 1.5; }
+
+        .modal-overlay { display: none; position: fixed; top:0; left:0; right:0; bottom:0; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); z-index: 1000; justify-content: center; align-items: center; padding: 20px; }
+        .modal-overlay.show { display: flex; }
+        .modal { background: white; border-radius: 20px; width: 100%; max-width: 420px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.3); animation: slideUp 0.3s ease; position: relative; }
+        @keyframes slideUp { from{transform:translateY(30px);opacity:0;} to{transform:translateY(0);opacity:1;} }
+        .modal-header { background: linear-gradient(135deg, #028EC5 0%, #0270A0 100%); padding: 24px; color: white; border-radius: 20px 20px 0 0; text-align: center; }
+        .modal-header h2 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+        .modal-header p { font-size: 13px; opacity: 0.9; }
+        .modal-body { padding: 24px; }
+        .auth-tabs { display: flex; gap: 8px; margin-bottom: 20px; background: #f8f9fa; padding: 4px; border-radius: 10px; }
+        .auth-tab { flex: 1; padding: 10px; border: none; background: transparent; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; color: #666; transition: all 0.3s; }
+        .auth-tab.active { background: white; color: #028EC5; box-shadow: 0 2px 6px rgba(2,142,197,0.15); }
+        .auth-form { display: none; }
+        .auth-form.active { display: block; }
+        .form-group { margin-bottom: 14px; }
+        .form-group label { display: block; font-size: 13px; font-weight: 600; color: #333; margin-bottom: 6px; }
+        .form-input { width: 100%; padding: 12px 14px; border: 2px solid #e9ecef; border-radius: 10px; font-size: 14px; font-family: inherit; transition: border-color 0.3s; }
+        .form-input:focus { outline: none; border-color: #028EC5; }
+        .form-select { width: 100%; padding: 12px 14px; border: 2px solid #e9ecef; border-radius: 10px; font-size: 14px; font-family: inherit; background: white; cursor: pointer; }
+        .form-select:focus { outline: none; border-color: #028EC5; }
+        .modal-status { background: #f8f9fa; border-radius: 10px; padding: 12px; margin-bottom: 16px; text-align: center; font-size: 13px; color: #666; border: 1px solid #e9ecef; display: none; }
+        .modal-status.error { background: #fce4f0; border-color: #D63694; color: #D63694; }
+        .modal-status.success { background: #e8f4fc; border-color: #028EC5; color: #0270A0; }
+        .modal-status.info { background: #e8f4fc; border-color: #028EC5; color: #0270A0; }
+        .modal-close { position: absolute; top: 16px; right: 16px; background: rgba(255,255,255,0.2); border: none; color: white; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center; z-index: 10; }
+        .modal-close:hover { background: rgba(255,255,255,0.3); }
+        .edit-modal .modal-header { background: linear-gradient(135deg, #D63694 0%, #B82A7A 100%); }
+        .portfolio-modal .modal-header { background: linear-gradient(135deg, #D63694 0%, #B82A7A 100%); }
+        .form-modal .modal-header { background: linear-gradient(135deg, #028EC5 0%, #0270A0 100%); }
+
+        .password-wrapper { position: relative; }
+        .password-wrapper .form-input { padding-right: 48px; }
+        .toggle-password { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; padding: 6px; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #888; transition: color 0.2s; }
+        .toggle-password:hover { color: #028EC5; background: #e8f4fc; }
+        .toggle-password svg { width: 20px; height: 20px; }
+
+        .portfolio-user-info { text-align: center; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid #e9ecef; }
+        .portfolio-avatar { width: 72px; height: 72px; border-radius: 50%; background: linear-gradient(135deg, #028EC5 0%, #0270A0 100%); color: white; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; margin: 0 auto 12px; }
+        .portfolio-user-name { font-size: 18px; font-weight: 700; color: #333; margin-bottom: 4px; }
+        .portfolio-user-email { font-size: 13px; color: #666; }
+
+        .portfolio-section { margin-bottom: 24px; }
+        .portfolio-section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid #028EC5; }
+        .portfolio-section-header h3 { font-size: 16px; font-weight: 700; color: #333; }
+        .btn-add {
+            background: #D63694; color: white; border: none;
+            padding: 6px 14px; border-radius: 8px;
+            font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+        }
+        .btn-add:hover { background: #B82A7A; transform: translateY(-1px); }
+
+        .portfolio-link {
+            display: flex; align-items: center; gap: 12px;
+            padding: 12px 14px; background: #f8f9fa; border-radius: 10px;
+            margin-bottom: 8px; text-decoration: none; color: #333;
+            transition: all 0.2s; border: 1px solid #e9ecef;
+        }
+        .portfolio-link:hover { background: #e8f4fc; border-color: #028EC5; transform: translateX(4px); }
+        .portfolio-link-icon { width: 36px; height: 36px; border-radius: 8px; background: #028EC5; color: white; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .portfolio-link-icon svg { width: 18px; height: 18px; }
+        .portfolio-link-info { flex: 1; min-width: 0; }
+        .portfolio-link-title { font-size: 14px; font-weight: 600; color: #333; margin-bottom: 2px; }
+        .portfolio-link-url { font-size: 12px; color: #888; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .portfolio-link-actions { display: flex; gap: 4px; flex-shrink: 0; }
+
+        .certificate-item { background: #f8f9fa; border-radius: 10px; padding: 12px; margin-bottom: 10px; border: 1px solid #e9ecef; display: flex; gap: 12px; align-items: center; }
+        .certificate-icon { width: 44px; height: 44px; border-radius: 8px; background: linear-gradient(135deg, #D63694 0%, #B82A7A 100%); color: white; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .certificate-icon svg { width: 22px; height: 22px; }
+        .certificate-info { flex: 1; min-width: 0; }
+        .certificate-title { font-size: 14px; font-weight: 600; color: #333; margin-bottom: 2px; }
+        .certificate-issuer { font-size: 12px; color: #666; margin-bottom: 2px; }
+        .certificate-date { font-size: 11px; color: #888; }
+        .certificate-filename { font-size: 11px; color: #028EC5; margin-top: 2px; word-break: break-all; }
+        .certificate-actions { display: flex; gap: 4px; flex-shrink: 0; }
+        .cert-action-btn {
+            background: white; border: 1px solid #e9ecef;
+            cursor: pointer; padding: 6px; border-radius: 6px;
+            display: flex; align-items: center; justify-content: center;
+            color: #028EC5; transition: all 0.2s;
+        }
+        .cert-action-btn:hover { background: #e8f4fc; color: #0270A0; }
+        .cert-action-btn.delete { color: #D63694; }
+        .cert-action-btn.delete:hover { background: #fce4f0; color: #D63694; border-color: #D63694; }
+        .cert-action-btn svg { width: 16px; height: 16px; }
+        .portfolio-empty { text-align: center; padding: 20px; color: #999; font-size: 13px; background: #f8f9fa; border-radius: 10px; border: 1px dashed #ddd; }
+
+        .file-input-wrapper {
+            position: relative; border: 2px dashed #e9ecef; border-radius: 10px;
+            padding: 20px; text-align: center; cursor: pointer;
+            transition: all 0.3s; background: #f8f9fa;
+        }
+        .file-input-wrapper:hover { border-color: #028EC5; background: #e8f4fc; }
+        .file-input-wrapper.has-file { border-color: #D63694; background: #fce4f0; }
+        .file-input-wrapper input[type="file"] {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            opacity: 0; cursor: pointer;
+        }
+        .file-input-label { color: #666; font-size: 14px; }
+        .file-input-label svg { width: 32px; height: 32px; margin-bottom: 8px; color: #028EC5; }
+        .file-name { font-size: 13px; color: #D63694; font-weight: 600; margin-top: 8px; word-break: break-all; }
+        .file-size-hint { font-size: 11px; color: #999; margin-top: 4px; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="header">
+            <h1 id="headerTitle">VoiceMemo</h1>
+            <div class="menu-container hidden" id="menuContainer">
+                <button class="menu-dots" id="menuDotsBtn">⋮</button>
+                <div class="dropdown-menu" id="dropdownMenu">
+                    <button class="dropdown-item" id="menuPortfolio">Portfolio</button>
+                    <div class="dropdown-divider"></div>
+                    <button class="dropdown-item danger" id="menuLogout">Log out</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="landing-page show" id="landingPage">
+            <div class="landing-hero">
+                <h2>VoiceMemo to Text</h2>
+                <p>Aplikasi mobile yang merekam suara dan mengonversinya menjadi teks secara otomatis. Cocok untuk mahasiswa, profesional, dan siapa saja yang ingin mencatat informasi dengan cepat.</p>
+            </div>
+            <div class="feature-list">
+                <div class="feature-item"><div class="feature-number">1</div><div class="feature-text"><h4>Rekam Suara</h4><p>Rekam suara langsung dari aplikasi dengan satu klik.</p></div></div>
+                <div class="feature-item"><div class="feature-number">2</div><div class="feature-text"><h4>Konversi ke Teks</h4><p>Otomatis mengubah suara menjadi teks yang bisa diedit.</p></div></div>
+                <div class="feature-item"><div class="feature-number">3</div><div class="feature-text"><h4>Simpan ke Cloud</h4><p>Memo, link, dan sertifikat tersimpan aman di Firebase.</p></div></div>
+                <div class="feature-item"><div class="feature-number">4</div><div class="feature-text"><h4>Kelola Data</h4><p>Lihat, edit, dan hapus data dengan mudah.</p></div></div>
+            </div>
+            <div class="auth-buttons">
+                <button class="btn btn-primary" id="btnLandingLogin">Masuk</button>
+                <button class="btn btn-outline" id="btnLandingSignup">Daftar Akun Baru</button>
+            </div>
+        </div>
+
+        <div class="home-page" id="homePage">
+            <div class="content">
+                <div id="status" class="status-bar">Selamat datang!</div>
+                <div class="mode-selector">
+                    <button class="mode-btn active" id="modeVoice">Voice</button>
+                    <button class="mode-btn" id="modeManual">Ketik Manual</button>
+                </div>
+                <div class="recording-indicator" id="recordingIndicator"><div class="recording-dot"></div><span style="color:#028EC5;font-weight:600;font-size:14px;">Mendengarkan...</span></div>
+                <div class="button-group" id="voiceControls">
+                    <button class="btn btn-primary" id="btnRecord">Mulai Rekam</button>
+                    <button class="btn btn-secondary" id="btnStop" disabled>Stop Rekam</button>
+                </div>
+                <div class="button-group" id="manualControls" style="display:none;"><div class="info-box">Ketik langsung di kotak teks di bawah, lalu simpan sebagai memo.</div></div>
+                <div class="transcript-area">
+                    <label>Hasil Transkripsi</label>
+                    <textarea id="transcript" class="transcript-box" placeholder="Hasil transkripsi akan muncul di sini..." readonly></textarea>
+                </div>
+                <button class="btn btn-primary" id="btnSave">Simpan Memo</button>
+                <div class="memo-section"><h3>Memo Saya</h3><div id="memoList" class="memo-list"><div class="empty-state">Memuat memo...</div></div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL AUTH -->
+    <div class="modal-overlay" id="authModal">
+        <div class="modal">
+            <button class="modal-close" id="authModalClose">×</button>
+            <div class="modal-header"><h2 id="modalTitle">Masuk</h2><p id="modalSubtitle">Masuk untuk menggunakan aplikasi</p></div>
+            <div class="modal-body">
+                <div id="modalStatus" class="modal-status"></div>
+                <div class="auth-tabs">
+                    <button class="auth-tab active" id="tabLogin">Masuk</button>
+                    <button class="auth-tab" id="tabSignup">Daftar</button>
+                </div>
+                <form id="loginForm" class="auth-form active">
+                    <div class="form-group"><label>Email</label><input type="email" id="loginEmail" class="form-input" placeholder="nama@email.com" required></div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <div class="password-wrapper">
+                            <input type="password" id="loginPassword" class="form-input" placeholder="Masukkan password" required>
+                            <button type="button" class="toggle-password" data-target="loginPassword">
+                                <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Masuk</button>
+                </form>
+                <form id="signupForm" class="auth-form">
+                    <div class="form-group"><label>Nama</label><input type="text" id="signupName" class="form-input" placeholder="Nama kamu" required></div>
+                    <div class="form-group"><label>Email</label><input type="email" id="signupEmail" class="form-input" placeholder="nama@email.com" required></div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <div class="password-wrapper">
+                            <input type="password" id="signupPassword" class="form-input" placeholder="Minimal 6 karakter" minlength="6" required>
+                            <button type="button" class="toggle-password" data-target="signupPassword">
+                                <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Konfirmasi Password</label>
+                        <div class="password-wrapper">
+                            <input type="password" id="signupConfirm" class="form-input" placeholder="Ulangi password" required>
+                            <button type="button" class="toggle-password" data-target="signupConfirm">
+                                <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Daftar</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL EDIT MEMO -->
+    <div class="modal-overlay" id="editModal">
+        <div class="modal edit-modal">
+            <button class="modal-close" id="editModalClose">×</button>
+            <div class="modal-header"><h2>Edit Memo</h2><p>Ubah isi memo kamu</p></div>
+            <div class="modal-body">
+                <div class="form-group"><label>Isi Memo</label><textarea id="editTranscript" class="form-input" style="min-height:200px;resize:vertical;"></textarea></div>
+                <button class="btn btn-primary" id="btnSaveEdit">Simpan Perubahan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PORTFOLIO -->
+    <div class="modal-overlay" id="portfolioModal">
+        <div class="modal portfolio-modal">
+            <button class="modal-close" id="portfolioModalClose">×</button>
+            <div class="modal-header">
+                <h2>Portfolio</h2>
+                <p>Profil, link, dan sertifikat</p>
+            </div>
+            <div class="modal-body">
+                <div class="portfolio-user-info">
+                    <div class="portfolio-avatar" id="portfolioAvatar">U</div>
+                    <div class="portfolio-user-name" id="portfolioUserName">User</div>
+                    <div class="portfolio-user-email" id="portfolioUserEmail">user@email.com</div>
+                </div>
+                <div class="portfolio-section">
+                    <div class="portfolio-section-header">
+                        <h3>Link Saya</h3>
+                        <button class="btn-add" id="btnAddLink">+ Tambah</button>
+                    </div>
+                    <div id="portfolioLinks"></div>
+                </div>
+                <div class="portfolio-section">
+                    <div class="portfolio-section-header">
+                        <h3>Sertifikat Saya</h3>
+                        <button class="btn-add" id="btnAddCert">+ Tambah</button>
+                    </div>
+                    <div id="portfolioCertificates"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL FORM LINK -->
+    <div class="modal-overlay" id="linkFormModal">
+        <div class="modal form-modal">
+            <button class="modal-close" id="linkFormModalClose">×</button>
+            <div class="modal-header">
+                <h2 id="linkFormTitle">Tambah Link</h2>
+                <p id="linkFormSubtitle">Tambahkan link portfolio kamu</p>
+            </div>
+            <div class="modal-body">
+                <div id="linkFormStatus" class="modal-status"></div>
+                <form id="linkForm">
+                    <input type="hidden" id="linkEditId">
+                    <div class="form-group">
+                        <label>Jenis Platform</label>
+                        <select id="linkType" class="form-select" required>
+                            <option value="">-- Pilih Platform --</option>
+                            <option value="linkedin">LinkedIn</option>
+                            <option value="github">GitHub</option>
+                            <option value="instagram">Instagram</option>
+                            <option value="twitter">Twitter / X</option>
+                            <option value="facebook">Facebook</option>
+                            <option value="youtube">YouTube</option>
+                            <option value="tiktok">TikTok</option>
+                            <option value="website">Website / Blog</option>
+                            <option value="email">Email</option>
+                            <option value="other">Lainnya</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Judul / Nama</label>
+                        <input type="text" id="linkTitle" class="form-input" placeholder="Contoh: LinkedIn Saya" required>
+                    </div>
+                    <div class="form-group">
+                        <label>URL / Link</label>
+                        <input type="text" id="linkUrl" class="form-input" placeholder="https://..." required>
+                    </div>
+                    <button type="submit" class="btn btn-primary" id="btnSaveLink">Simpan Link</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL FORM SERTIFIKAT -->
+    <div class="modal-overlay" id="certFormModal">
+        <div class="modal form-modal">
+            <button class="modal-close" id="certFormModalClose">×</button>
+            <div class="modal-header">
+                <h2 id="certFormTitle">Tambah Sertifikat</h2>
+                <p id="certFormSubtitle">Upload sertifikat kamu (PDF/Gambar)</p>
+            </div>
+            <div class="modal-body">
+                <div id="certFormStatus" class="modal-status"></div>
+                <form id="certForm">
+                    <input type="hidden" id="certEditId">
+                    <div class="form-group">
+                        <label>Judul Sertifikat</label>
+                        <input type="text" id="certTitle" class="form-input" placeholder="Contoh: Mobile Programming" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Penerbit / Institusi</label>
+                        <input type="text" id="certIssuer" class="form-input" placeholder="Contoh: Universitas Pignatelli Triputra" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Tanggal</label>
+                        <input type="text" id="certDate" class="form-input" placeholder="Contoh: November 2026" required>
+                    </div>
+                    <div class="form-group">
+                        <label>File Sertifikat <span id="fileRequiredLabel" style="color:#D63694;">*</span></label>
+                        <div class="file-input-wrapper" id="fileInputWrapper">
+                            <input type="file" id="certFile" accept=".pdf,.jpg,.jpeg,.png">
+                            <div class="file-input-label">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                                <div>Klik untuk pilih file</div>
+                                <div class="file-size-hint">PDF, JPG, PNG (Maks 700KB)</div>
+                            </div>
+                            <div class="file-name" id="fileName"></div>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" id="btnSaveCert">Simpan Sertifikat</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const firebaseConfig = {
+                apiKey: "AIzaSyDmBlaM0dAcg4XBR7fmcRveTcsF9TBfQSo",
+                authDomain: "voicememoapp-e6184.firebaseapp.com",
+                projectId: "voicememoapp-e6184",
+                storageBucket: "voicememoapp-e6184.firebasestorage.app",
+                messagingSenderId: "848811706378",
+                appId: "1:848811706378:web:692f0f0193a0e23bf8f7f3"
+            };
+            
+            firebase.initializeApp(firebaseConfig);
+            const auth = firebase.auth();
+            const db = firebase.firestore();
+
+            let currentUser = null, pendingMemoText = null, currentEditingMemoId = null, lastMemos = [];
+            let selectedCertFile = null, selectedCertBase64 = null, selectedCertType = null;
+            let linksUnsubscribe = null, certsUnsubscribe = null;
+            let portfolioLinksCache = [], portfolioCertsCache = [];
+
+            const MAX_FILE_SIZE = 700 * 1024;
+
+            const platformIcons = {
+                linkedin: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.063 2.063 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>',
+                github: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>',
+                instagram: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg>',
+                twitter: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>',
+                facebook: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>',
+                youtube: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>',
+                tiktok: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>',
+                website: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>',
+                email: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>',
+                other: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>'
+            };
+
+            // ===== NAVIGASI =====
+            function showLandingPage() {
+                document.getElementById('landingPage').classList.add('show');
+                document.getElementById('homePage').classList.remove('show');
+                document.getElementById('headerTitle').textContent = 'VoiceMemo';
+                document.getElementById('menuContainer').classList.add('hidden');
+                document.getElementById('dropdownMenu').classList.remove('show');
+            }
+            function showHomePage() {
+                document.getElementById('landingPage').classList.remove('show');
+                document.getElementById('homePage').classList.add('show');
+                const n = currentUser.displayName || currentUser.email.split('@')[0];
+                document.getElementById('headerTitle').textContent = 'Halo, ' + n;
+                document.getElementById('menuContainer').classList.remove('hidden');
+            }
+
+            // ===== AUTH STATE =====
+            auth.onAuthStateChanged((user) => {
+                if (linksUnsubscribe) { linksUnsubscribe(); linksUnsubscribe = null; }
+                if (certsUnsubscribe) { certsUnsubscribe(); certsUnsubscribe = null; }
+                portfolioLinksCache = [];
+                portfolioCertsCache = [];
+
+                if (user) {
+                    currentUser = user;
+                    showHomePage();
+                    loadMemosFromFirebase();
+                    subscribePortfolioData();
+                    if (pendingMemoText) { saveMemoToFirebase(pendingMemoText); pendingMemoText = null; }
+                } else {
+                    currentUser = null;
+                    showLandingPage();
+                }
+            });
+
+            // ===== PORTFOLIO REALTIME LISTENER =====
+            function subscribePortfolioData() {
+                if (!currentUser) return;
+                const userRef = db.collection('users').doc(currentUser.uid);
+                linksUnsubscribe = userRef.collection('links')
+                    .orderBy('createdAt', 'asc')
+                    .onSnapshot((snap) => {
+                        portfolioLinksCache = [];
+                        snap.forEach(doc => portfolioLinksCache.push({ id: doc.id, ...doc.data() }));
+                        if (document.getElementById('portfolioModal').classList.contains('show')) renderPortfolioLinks();
+                    }, (err) => console.error('Links listener error:', err));
+                certsUnsubscribe = userRef.collection('certificates')
+                    .orderBy('createdAt', 'desc')
+                    .onSnapshot((snap) => {
+                        portfolioCertsCache = [];
+                        snap.forEach(doc => portfolioCertsCache.push({ id: doc.id, ...doc.data() }));
+                        if (document.getElementById('portfolioModal').classList.contains('show')) renderPortfolioCertificates();
+                    }, (err) => console.error('Certs listener error:', err));
+            }
+
+            // ===== AUTH MODAL =====
+            function openAuthModal(tab) {
+                document.getElementById('authModal').classList.add('show');
+                switchAuthTab(tab || 'login');
+                document.getElementById('modalStatus').style.display = 'none';
+            }
+            function closeAuthModal() { 
+                document.getElementById('authModal').classList.remove('show'); 
+                pendingMemoText = null;
+                document.getElementById('loginForm').reset();
+                document.getElementById('signupForm').reset();
+                resetPasswordToggles();
+            }
+            function switchAuthTab(tab) {
+                document.getElementById('tabLogin').classList.remove('active');
+                document.getElementById('tabSignup').classList.remove('active');
+                document.getElementById('loginForm').classList.remove('active');
+                document.getElementById('signupForm').classList.remove('active');
+                document.getElementById('modalStatus').style.display = 'none';
+                resetPasswordToggles();
+                if (tab === 'login') {
+                    document.getElementById('tabLogin').classList.add('active');
+                    document.getElementById('loginForm').classList.add('active');
+                    document.getElementById('modalTitle').textContent = 'Masuk';
+                    document.getElementById('modalSubtitle').textContent = 'Masuk untuk menggunakan aplikasi';
+                } else {
+                    document.getElementById('tabSignup').classList.add('active');
+                    document.getElementById('signupForm').classList.add('active');
+                    document.getElementById('modalTitle').textContent = 'Daftar Akun';
+                    document.getElementById('modalSubtitle').textContent = 'Buat akun baru untuk memulai';
+                }
+            }
+            function showModalStatus(msg, type, elementId) { 
+                const el = document.getElementById(elementId || 'modalStatus'); 
+                el.textContent = msg; 
+                el.className = 'modal-status ' + (type||''); 
+                el.style.display = 'block'; 
+            }
+            function resetPasswordToggles() {
+                document.querySelectorAll('.toggle-password').forEach(btn => {
+                    const input = document.getElementById(btn.getAttribute('data-target'));
+                    if (input) {
+                        input.type = 'password';
+                        btn.querySelector('.eye-open').style.display = 'block';
+                        btn.querySelector('.eye-closed').style.display = 'none';
+                    }
+                });
+            }
+
+            function handleLogin(e) {
+                e.preventDefault();
+                const email = document.getElementById('loginEmail').value.trim();
+                const password = document.getElementById('loginPassword').value;
+                showModalStatus('Memproses login...', '', 'modalStatus');
+                auth.signInWithEmailAndPassword(email, password).then(() => {
+                    showModalStatus('Login berhasil!', 'success', 'modalStatus');
+                    document.getElementById('loginForm').reset();
+                    resetPasswordToggles();
+                    setTimeout(closeAuthModal, 800);
+                }).catch((err) => {
+                    document.getElementById('loginPassword').value = '';
+                    showModalStatus('Gagal masuk, periksa kembali akun dan password anda!', 'error', 'modalStatus');
+                });
+            }
+            function handleSignup(e) {
+                e.preventDefault();
+                const name = document.getElementById('signupName').value.trim();
+                const email = document.getElementById('signupEmail').value.trim();
+                const password = document.getElementById('signupPassword').value;
+                const confirm = document.getElementById('signupConfirm').value;
+                if (password !== confirm) { showModalStatus('Password tidak cocok!', 'error', 'modalStatus'); return; }
+                if (password.length < 6) { showModalStatus('Password minimal 6 karakter.', 'error', 'modalStatus'); return; }
+                showModalStatus('Mendaftarkan akun...', '', 'modalStatus');
+                auth.createUserWithEmailAndPassword(email, password)
+                    .then((uc) => uc.user.updateProfile({ displayName: name }).then(() => db.collection('users').doc(uc.user.uid).set({ name, email, createdAt: firebase.firestore.FieldValue.serverTimestamp() })))
+                    .then(() => { 
+                        showModalStatus('Akun berhasil dibuat!', 'success', 'modalStatus');
+                        document.getElementById('signupForm').reset();
+                        resetPasswordToggles();
+                        setTimeout(closeAuthModal, 800); 
+                    })
+                    .catch((err) => {
+                        document.getElementById('signupPassword').value = '';
+                        document.getElementById('signupConfirm').value = '';
+                        let m = 'Pendaftaran gagal.';
+                        if (err.code === 'auth/email-already-in-use') m = 'Email sudah terdaftar.';
+                        else if (err.code === 'auth/invalid-email') m = 'Format email tidak valid.';
+                        else if (err.code === 'auth/weak-password') m = 'Password terlalu lemah.';
+                        showModalStatus(m, 'error', 'modalStatus');
+                    });
+            }
+            function handleLogout() {
+                document.getElementById('dropdownMenu').classList.remove('show');
+                if (!confirm('Yakin ingin keluar?')) return;
+                auth.signOut().then(() => updateStatus('Berhasil keluar.', 'info'));
+            }
+            function toggleMenu() { document.getElementById('dropdownMenu').classList.toggle('show'); }
+
+            // ===== PORTFOLIO MODAL =====
+            function openPortfolioModal() {
+                document.getElementById('dropdownMenu').classList.remove('show');
+                if (!currentUser) return;
+                const displayName = currentUser.displayName || currentUser.email.split('@')[0];
+                document.getElementById('portfolioAvatar').textContent = displayName.charAt(0).toUpperCase();
+                document.getElementById('portfolioUserName').textContent = displayName;
+                document.getElementById('portfolioUserEmail').textContent = currentUser.email;
+                renderPortfolioLinks();
+                renderPortfolioCertificates();
+                document.getElementById('portfolioModal').classList.add('show');
+            }
+            function closePortfolioModal() { document.getElementById('portfolioModal').classList.remove('show'); }
+
+            function renderPortfolioLinks() {
+                const container = document.getElementById('portfolioLinks');
+                if (portfolioLinksCache.length === 0) {
+                    container.innerHTML = '<div class="portfolio-empty">Belum ada link. Klik "Tambah" untuk menambahkan.</div>';
+                    return;
+                }
+                container.innerHTML = portfolioLinksCache.map(link => `
+                    <a href="${link.url}" target="_blank" rel="noopener noreferrer" class="portfolio-link">
+                        <div class="portfolio-link-icon">${platformIcons[link.type] || platformIcons.other}</div>
+                        <div class="portfolio-link-info">
+                            <div class="portfolio-link-title">${link.title}</div>
+                            <div class="portfolio-link-url">${link.url}</div>
+                        </div>
+                        <div class="portfolio-link-actions">
+                            <button class="cert-action-btn edit-link-btn" data-id="${link.id}" title="Edit">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                            </button>
+                            <button class="cert-action-btn delete delete-link-btn" data-id="${link.id}" title="Hapus">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                            </button>
+                        </div>
+                    </a>
+                `).join('');
+            }
+
+            function renderPortfolioCertificates() {
+                const container = document.getElementById('portfolioCertificates');
+                if (portfolioCertsCache.length === 0) {
+                    container.innerHTML = '<div class="portfolio-empty">Belum ada sertifikat. Klik "Tambah" untuk menambahkan.</div>';
+                    return;
+                }
+                container.innerHTML = portfolioCertsCache.map(cert => `
+                    <div class="certificate-item">
+                        <div class="certificate-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>
+                        </div>
+                        <div class="certificate-info">
+                            <div class="certificate-title">${cert.title}</div>
+                            <div class="certificate-issuer">${cert.issuer}</div>
+                            <div class="certificate-date">${cert.date}</div>
+                            ${cert.fileName ? `<div class="certificate-filename">📄 ${cert.fileName}</div>` : ''}
+                        </div>
+                        <div class="certificate-actions">
+                            ${cert.fileData ? `<button class="cert-action-btn view-cert-btn" data-id="${cert.id}" title="Lihat Sertifikat">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                            </button>` : ''}
+                            <button class="cert-action-btn edit-cert-btn" data-id="${cert.id}" title="Edit">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                            </button>
+                            <button class="cert-action-btn delete delete-cert-btn" data-id="${cert.id}" title="Hapus">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // ===== LINK CRUD =====
+            function openLinkForm(editId) {
+                document.getElementById('linkForm').reset();
+                document.getElementById('linkEditId').value = '';
+                document.getElementById('linkFormTitle').textContent = 'Tambah Link';
+                document.getElementById('linkFormSubtitle').textContent = 'Tambahkan link portfolio kamu';
+                document.getElementById('linkFormStatus').style.display = 'none';
+                if (editId) {
+                    const link = portfolioLinksCache.find(l => l.id === editId);
+                    if (link) {
+                        document.getElementById('linkFormTitle').textContent = 'Edit Link';
+                        document.getElementById('linkFormSubtitle').textContent = 'Ubah link portfolio kamu';
+                        document.getElementById('linkEditId').value = link.id;
+                        document.getElementById('linkType').value = link.type;
+                        document.getElementById('linkTitle').value = link.title;
+                        document.getElementById('linkUrl').value = link.url;
+                    }
+                }
+                document.getElementById('linkFormModal').classList.add('show');
+            }
+            function closeLinkForm() { 
+                document.getElementById('linkFormModal').classList.remove('show'); 
+                document.getElementById('linkForm').reset();
+                document.getElementById('linkEditId').value = '';
+            }
+            function handleLinkFormSubmit(e) {
+                e.preventDefault();
+                if (!currentUser) { showModalStatus('Anda belum login!', 'error', 'linkFormStatus'); return; }
+                const editId = document.getElementById('linkEditId').value;
+                const type = document.getElementById('linkType').value;
+                const title = document.getElementById('linkTitle').value.trim();
+                const url = document.getElementById('linkUrl').value.trim();
+                if (!type || !title || !url) { showModalStatus('Semua field harus diisi!', 'error', 'linkFormStatus'); return; }
+
+                const userRef = db.collection('users').doc(currentUser.uid);
+                showModalStatus('Menyimpan ke Firestore...', 'info', 'linkFormStatus');
+
+                if (editId) {
+                    userRef.collection('links').doc(editId).update({ type, title, url, updatedAt: firebase.firestore.FieldValue.serverTimestamp() })
+                        .then(() => { showModalStatus('Link berhasil diperbarui!', 'success', 'linkFormStatus'); setTimeout(closeLinkForm, 800); })
+                        .catch((err) => showModalStatus('Gagal: ' + err.message, 'error', 'linkFormStatus'));
+                } else {
+                    userRef.collection('links').add({ type, title, url, createdAt: firebase.firestore.FieldValue.serverTimestamp() })
+                        .then(() => { showModalStatus('Link berhasil ditambahkan!', 'success', 'linkFormStatus'); setTimeout(closeLinkForm, 800); })
+                        .catch((err) => showModalStatus('Gagal: ' + err.message, 'error', 'linkFormStatus'));
+                }
+            }
+            function deleteLink(id) {
+                if (!confirm('Hapus link ini?')) return;
+                db.collection('users').doc(currentUser.uid).collection('links').doc(id).delete()
+                    .catch((err) => { console.error(err); alert('Gagal hapus: ' + err.message); });
+            }
+
+            // ===== CERTIFICATE CRUD =====
+            function fileToBase64(file) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        const result = reader.result;
+                        const base64 = result.split(',')[1];
+                        resolve(base64);
+                    };
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            function openCertificate(certId) {
+                const cert = portfolioCertsCache.find(c => c.id === certId);
+                if (!cert || !cert.fileData) return;
+                const byteChars = atob(cert.fileData);
+                const byteNumbers = new Array(byteChars.length);
+                for (let i = 0; i < byteChars.length; i++) byteNumbers[i] = byteChars.charCodeAt(i);
+                const byteArray = new Uint8Array(byteNumbers);
+                const mime = cert.fileType || 'application/pdf';
+                const blob = new Blob([byteArray], { type: mime });
+                const url = URL.createObjectURL(blob);
+                window.open(url, '_blank');
+                setTimeout(() => URL.revokeObjectURL(url), 60000);
+            }
+
+            function openCertForm(editId) {
+                document.getElementById('certForm').reset();
+                document.getElementById('certEditId').value = '';
+                document.getElementById('certFormTitle').textContent = 'Tambah Sertifikat';
+                document.getElementById('certFormSubtitle').textContent = 'Upload sertifikat kamu (PDF/Gambar)';
+                document.getElementById('certFormStatus').style.display = 'none';
+                document.getElementById('fileName').textContent = '';
+                document.getElementById('fileInputWrapper').classList.remove('has-file');
+                selectedCertFile = null; selectedCertBase64 = null; selectedCertType = null;
+                document.getElementById('fileRequiredLabel').style.display = 'inline';
+                document.getElementById('certFile').required = true;
+
+                if (editId) {
+                    const cert = portfolioCertsCache.find(c => c.id === editId);
+                    if (cert) {
+                        document.getElementById('certFormTitle').textContent = 'Edit Sertifikat';
+                        document.getElementById('certFormSubtitle').textContent = 'Ganti file hanya jika perlu';
+                        document.getElementById('certEditId').value = cert.id;
+                        document.getElementById('certTitle').value = cert.title;
+                        document.getElementById('certIssuer').value = cert.issuer;
+                        document.getElementById('certDate').value = cert.date;
+                        if (cert.fileName) {
+                            document.getElementById('fileName').textContent = '📄 ' + cert.fileName + ' (file tersimpan)';
+                            document.getElementById('fileInputWrapper').classList.add('has-file');
+                        }
+                        document.getElementById('fileRequiredLabel').style.display = 'none';
+                        document.getElementById('certFile').required = false;
+                    }
+                }
+                document.getElementById('certFormModal').classList.add('show');
+            }
+            function closeCertForm() { 
+                document.getElementById('certFormModal').classList.remove('show'); 
+                document.getElementById('certForm').reset();
+                document.getElementById('certEditId').value = '';
+                document.getElementById('fileName').textContent = '';
+                document.getElementById('fileInputWrapper').classList.remove('has-file');
+                selectedCertFile = null; selectedCertBase64 = null; selectedCertType = null;
+            }
+
+            document.getElementById('certFile').addEventListener('change', async function(e) {
+                const file = e.target.files[0];
+                if (!file) {
+                    selectedCertFile = null; selectedCertBase64 = null; selectedCertType = null;
+                    document.getElementById('fileName').textContent = '';
+                    document.getElementById('fileInputWrapper').classList.remove('has-file');
+                    return;
+                }
+                if (file.size > MAX_FILE_SIZE) {
+                    showModalStatus('Ukuran file terlalu besar! Maksimal 700KB.', 'error', 'certFormStatus');
+                    this.value = '';
+                    selectedCertFile = null; selectedCertBase64 = null; selectedCertType = null;
+                    document.getElementById('fileName').textContent = '';
+                    document.getElementById('fileInputWrapper').classList.remove('has-file');
+                    return;
+                }
+                showModalStatus('Memproses file...', 'info', 'certFormStatus');
+                try {
+                    selectedCertBase64 = await fileToBase64(file);
+                    selectedCertType = file.type || 'application/pdf';
+                    selectedCertFile = file;
+                    document.getElementById('fileName').textContent = '📄 ' + file.name;
+                    document.getElementById('fileInputWrapper').classList.add('has-file');
+                    document.getElementById('certFormStatus').style.display = 'none';
+                } catch (err) {
+                    showModalStatus('Gagal membaca file: ' + err.message, 'error', 'certFormStatus');
+                }
+            });
+
+            function handleCertFormSubmit(e) {
+                e.preventDefault();
+                if (!currentUser) { showModalStatus('Anda belum login!', 'error', 'certFormStatus'); return; }
+                const editId = document.getElementById('certEditId').value;
+                const title = document.getElementById('certTitle').value.trim();
+                const issuer = document.getElementById('certIssuer').value.trim();
+                const date = document.getElementById('certDate').value.trim();
+
+                if (!title || !issuer || !date) { showModalStatus('Judul, penerbit, dan tanggal harus diisi!', 'error', 'certFormStatus'); return; }
+
+                const userRef = db.collection('users').doc(currentUser.uid);
+
+                if (!editId && !selectedCertBase64) {
+                    showModalStatus('File sertifikat harus dipilih!', 'error', 'certFormStatus');
+                    return;
+                }
+
+                showModalStatus('Menyimpan ke Firestore...', 'info', 'certFormStatus');
+
+                if (editId) {
+                    const payload = { title, issuer, date, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+                    if (selectedCertBase64) {
+                        payload.fileData = selectedCertBase64;
+                        payload.fileName = selectedCertFile.name;
+                        payload.fileType = selectedCertType;
+                    }
+                    userRef.collection('certificates').doc(editId).update(payload)
+                        .then(() => { showModalStatus('Sertifikat berhasil diperbarui!', 'success', 'certFormStatus'); setTimeout(closeCertForm, 800); })
+                        .catch((err) => { console.error(err); showModalStatus('Gagal: ' + err.message, 'error', 'certFormStatus'); });
+                } else {
+                    userRef.collection('certificates').add({
+                        title, issuer, date,
+                        fileData: selectedCertBase64,
+                        fileName: selectedCertFile.name,
+                        fileType: selectedCertType,
+                        userId: currentUser.uid,
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    })
+                    .then(() => { showModalStatus('Sertifikat berhasil ditambahkan!', 'success', 'certFormStatus'); setTimeout(closeCertForm, 800); })
+                    .catch((err) => { console.error(err); showModalStatus('Gagal: ' + err.message, 'error', 'certFormStatus'); });
+                }
+            }
+
+            function deleteCert(id) {
+                if (!confirm('Hapus sertifikat ini?')) return;
+                db.collection('users').doc(currentUser.uid).collection('certificates').doc(id).delete()
+                    .catch((err) => { console.error(err); alert('Gagal hapus: ' + err.message); });
+            }
+
+            // ===== MEMO =====
+            function handleSaveClick() {
+                const text = document.getElementById('transcript').value.trim();
+                if (!text) { updateStatus('Tidak ada teks untuk disimpan. Rekam atau ketik dulu!', 'error'); return; }
+                if (currentUser) saveMemoToFirebase(text);
+                else { pendingMemoText = text; openAuthModal('login'); }
+            }
+            function openEditModal(id, text) { currentEditingMemoId = id; document.getElementById('editTranscript').value = text; document.getElementById('editModal').classList.add('show'); }
+            function closeEditModal() { document.getElementById('editModal').classList.remove('show'); currentEditingMemoId = null; }
+            function saveEditMemo() {
+                const newText = document.getElementById('editTranscript').value.trim();
+                if (!newText) { updateStatus('Teks tidak boleh kosong', 'error'); return; }
+                db.collection('memos').doc(currentEditingMemoId).update({ text: newText, updatedAt: firebase.firestore.FieldValue.serverTimestamp() })
+                    .then(() => { updateStatus('Memo diperbarui', 'success'); closeEditModal(); })
+                    .catch((err) => updateStatus('Gagal update: ' + err.message, 'error'));
+            }
+
+            // ===== SPEECH =====
+            let recognition = null, isRecording = false, finalTranscript = '', retryCount = 0, currentMode = 'voice', voiceSupported = true;
+            function initSpeechRecognition() {
+                const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (!SR) { voiceSupported = false; updateStatus('Speech API tidak tersedia.', 'info'); switchMode('manual'); return false; }
+                recognition = new SR(); recognition.lang = 'id-ID'; recognition.continuous = true; recognition.interimResults = true;
+                recognition.onresult = (ev) => { let interim = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) { const t = ev.results[i][0].transcript; if (ev.results[i].isFinal) { finalTranscript += t + ' '; retryCount = 0; } else interim += t; } document.getElementById('transcript').value = finalTranscript + interim; };
+                recognition.onerror = (ev) => { if (ev.error === 'network') { voiceSupported = false; isRecording = false; updateStatus('Voice butuh HTTPS. Beralih ke Manual.', 'info'); resetButtons(); setTimeout(() => switchMode('manual'), 1500); return; } updateStatus('Error: ' + ev.error, 'error'); };
+                recognition.onend = () => { if (isRecording && retryCount < 2) { retryCount++; setTimeout(() => { if (isRecording) try { recognition.start(); } catch(e){} }, 1000); } else if (isRecording) { isRecording = false; updateStatus('Rekaman berhenti.', 'info'); resetButtons(); } };
+                return true;
+            }
+            function switchMode(mode) {
+                currentMode = mode;
+                const transcriptBox = document.getElementById('transcript');
+                document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+                document.getElementById('mode' + mode.charAt(0).toUpperCase() + mode.slice(1)).classList.add('active');
+                document.getElementById('voiceControls').style.display = 'none';
+                document.getElementById('manualControls').style.display = 'none';
+                document.getElementById('recordingIndicator').classList.remove('active');
+                if (isRecording && recognition) { isRecording = false; try { recognition.stop(); } catch(e){} }
+                if (mode === 'voice') { 
+                    document.getElementById('voiceControls').style.display = 'flex'; 
+                    transcriptBox.readOnly = true;
+                    if (!voiceSupported) initSpeechRecognition(); 
+                    updateStatus('Mode Voice aktif. Klik Mulai Rekam untuk merekam suara.', ''); 
+                }
+                else if (mode === 'manual') { 
+                    document.getElementById('manualControls').style.display = 'flex'; 
+                    transcriptBox.readOnly = false;
+                    updateStatus('Mode ketik manual aktif. Silakan ketik di kotak teks.', 'info'); 
+                }
+                resetButtons();
+            }
+            function updateStatus(msg, type) { const el = document.getElementById('status'); el.textContent = msg; el.className = 'status-bar ' + (type||''); }
+            function resetButtons() { document.getElementById('btnRecord').disabled = false; document.getElementById('btnStop').disabled = true; }
+            function startRecording() {
+                if (!recognition) { if (!initSpeechRecognition()) return; }
+                try { finalTranscript = ''; document.getElementById('transcript').value = ''; retryCount = 0; recognition.start(); isRecording = true; updateStatus('Sedang merekam... Bicara sekarang', 'recording'); document.getElementById('recordingIndicator').classList.add('active'); document.getElementById('btnRecord').disabled = true; document.getElementById('btnStop').disabled = false; }
+                catch (e) { updateStatus('Gagal memulai rekaman.', 'error'); isRecording = false; resetButtons(); }
+            }
+            function stopRecording() { if (recognition && isRecording) { isRecording = false; retryCount = 0; try { recognition.stop(); } catch(e){} updateStatus('Rekaman selesai. Klik Simpan Memo.', 'success'); document.getElementById('recordingIndicator').classList.remove('active'); resetButtons(); } }
+
+            function saveMemoToFirebase(text) {
+                if (!currentUser) { updateStatus('Anda belum login.', 'error'); return; }
+                updateStatus('Menyimpan memo...', 'info');
+                db.collection('memos').add({ 
+                    text, mode: currentMode, userId: currentUser.uid, userEmail: currentUser.email, 
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp() 
+                })
+                .then(() => { document.getElementById('transcript').value = ''; finalTranscript = ''; updateStatus('Memo telah disimpan', 'success'); })
+                .catch((err) => { console.error('Save error:', err); updateStatus('Gagal simpan: ' + err.message, 'error'); });
+            }
+            function deleteMemo(id) { 
+                if (!confirm('Hapus memo ini?')) return; 
+                db.collection('memos').doc(id).delete()
+                    .then(() => updateStatus('Memo dihapus', 'success'))
+                    .catch((e) => updateStatus('Gagal hapus: ' + e.message, 'error')); 
+            }
+            
+            function loadMemosFromFirebase() {
+                if (!currentUser) return;
+                const memoList = document.getElementById('memoList');
+                memoList.innerHTML = '<div class="empty-state">Memuat memo...</div>';
+                db.collection('memos').where('userId', '==', currentUser.uid)
+                    .onSnapshot((snap) => {
+                        if (snap.empty) { 
+                            lastMemos = []; 
+                            memoList.innerHTML = '<div class="empty-state">Belum ada memo. Buat memo pertamamu!</div>'; 
+                            return; 
+                        }
+                        lastMemos = [];
+                        const labels = { voice: 'Voice', manual: 'Manual' };
+                        const memosArray = [];
+                        snap.forEach(doc => { memosArray.push({ id: doc.id, data: doc.data() }); });
+                        memosArray.sort((a, b) => {
+                            const timeA = a.data.createdAt ? a.data.createdAt.toMillis() : 0;
+                            const timeB = b.data.createdAt ? b.data.createdAt.toMillis() : 0;
+                            return timeB - timeA;
+                        });
+                        let html = '';
+                        memosArray.forEach(item => {
+                            const d = item.data;
+                            lastMemos.push({ id: item.id, text: d.text });
+                            const dt = d.createdAt ? d.createdAt.toDate().toLocaleString('id-ID') : 'Baru saja';
+                            const escapedText = d.text.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+                            html += `<div class="memo-item">
+                                <div class="memo-actions">
+                                    <button class="memo-action-btn edit-btn" data-id="${item.id}" data-text="${escapedText}" title="Edit memo">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                                    </button>
+                                    <button class="memo-action-btn delete delete-btn" data-id="${item.id}" title="Hapus memo">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                    </button>
+                                </div>
+                                <p>${escapedText}</p>
+                                <small>${dt} • ${labels[d.mode]||'Voice'}</small>
+                            </div>`;
+                        });
+                        memoList.innerHTML = html;
+                    }, (err) => { 
+                        console.error('Load error:', err); 
+                        memoList.innerHTML = '<div class="empty-state">Gagal memuat data: ' + err.message + '</div>'; 
+                    });
+            }
+
+            // ===== EVENT LISTENERS =====
+            document.querySelectorAll('.toggle-password').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const targetId = this.getAttribute('data-target');
+                    const input = document.getElementById(targetId);
+                    const eyeOpen = this.querySelector('.eye-open');
+                    const eyeClosed = this.querySelector('.eye-closed');
+                    if (input.type === 'password') {
+                        input.type = 'text';
+                        eyeOpen.style.display = 'none';
+                        eyeClosed.style.display = 'block';
+                    } else {
+                        input.type = 'password';
+                        eyeOpen.style.display = 'block';
+                        eyeClosed.style.display = 'none';
+                    }
+                });
+            });
+
+            document.getElementById('memoList').addEventListener('click', (e) => {
+                const editBtn = e.target.closest('.edit-btn');
+                const deleteBtn = e.target.closest('.delete-btn');
+                if (editBtn) {
+                    const id = editBtn.getAttribute('data-id');
+                    const text = editBtn.getAttribute('data-text').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/<br>/g, '\n');
+                    openEditModal(id, text);
+                } else if (deleteBtn) {
+                    deleteMemo(deleteBtn.getAttribute('data-id'));
+                }
+            });
+
+            document.getElementById('portfolioLinks').addEventListener('click', (e) => {
+                const editBtn = e.target.closest('.edit-link-btn');
+                const deleteBtn = e.target.closest('.delete-link-btn');
+                if (editBtn) { e.preventDefault(); openLinkForm(editBtn.getAttribute('data-id')); } 
+                else if (deleteBtn) { e.preventDefault(); deleteLink(deleteBtn.getAttribute('data-id')); }
+            });
+
+            document.getElementById('portfolioCertificates').addEventListener('click', (e) => {
+                const viewBtn = e.target.closest('.view-cert-btn');
+                const editBtn = e.target.closest('.edit-cert-btn');
+                const deleteBtn = e.target.closest('.delete-cert-btn');
+                if (viewBtn) { openCertificate(viewBtn.getAttribute('data-id')); } 
+                else if (editBtn) { openCertForm(editBtn.getAttribute('data-id')); } 
+                else if (deleteBtn) { deleteCert(deleteBtn.getAttribute('data-id')); }
+            });
+
+            document.getElementById('menuDotsBtn').addEventListener('click', toggleMenu);
+            document.getElementById('menuPortfolio').addEventListener('click', openPortfolioModal);
+            document.getElementById('menuLogout').addEventListener('click', handleLogout);
+            document.getElementById('btnLandingLogin').addEventListener('click', () => openAuthModal('login'));
+            document.getElementById('btnLandingSignup').addEventListener('click', () => openAuthModal('signup'));
+            document.getElementById('modeVoice').addEventListener('click', () => switchMode('voice'));
+            document.getElementById('modeManual').addEventListener('click', () => switchMode('manual'));
+            document.getElementById('btnRecord').addEventListener('click', startRecording);
+            document.getElementById('btnStop').addEventListener('click', stopRecording);
+            document.getElementById('btnSave').addEventListener('click', handleSaveClick);
+            document.getElementById('tabLogin').addEventListener('click', () => switchAuthTab('login'));
+            document.getElementById('tabSignup').addEventListener('click', () => switchAuthTab('signup'));
+            document.getElementById('loginForm').addEventListener('submit', handleLogin);
+            document.getElementById('signupForm').addEventListener('submit', handleSignup);
+            document.getElementById('authModalClose').addEventListener('click', closeAuthModal);
+            document.getElementById('btnSaveEdit').addEventListener('click', saveEditMemo);
+            document.getElementById('editModalClose').addEventListener('click', closeEditModal);
+            document.getElementById('portfolioModalClose').addEventListener('click', closePortfolioModal);
+            document.getElementById('btnAddLink').addEventListener('click', () => openLinkForm());
+            document.getElementById('btnAddCert').addEventListener('click', () => openCertForm());
+            document.getElementById('linkForm').addEventListener('submit', handleLinkFormSubmit);
+            document.getElementById('certForm').addEventListener('submit', handleCertFormSubmit);
+            document.getElementById('linkFormModalClose').addEventListener('click', closeLinkForm);
+            document.getElementById('certFormModalClose').addEventListener('click', closeCertForm);
+            document.getElementById('authModal').addEventListener('click', (e) => { if (e.target.id === 'authModal') closeAuthModal(); });
+            document.getElementById('editModal').addEventListener('click', (e) => { if (e.target.id === 'editModal') closeEditModal(); });
+            document.getElementById('portfolioModal').addEventListener('click', (e) => { if (e.target.id === 'portfolioModal') closePortfolioModal(); });
+            document.getElementById('linkFormModal').addEventListener('click', (e) => { if (e.target.id === 'linkFormModal') closeLinkForm(); });
+            document.getElementById('certFormModal').addEventListener('click', (e) => { if (e.target.id === 'certFormModal') closeCertForm(); });
+            document.addEventListener('click', (e) => { if (!e.target.closest('.menu-container')) document.getElementById('dropdownMenu').classList.remove('show'); });
+        });
+    </script>
+</body>
+</html>
