@@ -269,7 +269,6 @@
         </div>
     </div>
 
-    <!-- MODAL AUTH -->
     <div class="modal-overlay" id="authModal">
         <div class="modal">
             <button class="modal-close" id="authModalClose">×</button>
@@ -323,7 +322,6 @@
         </div>
     </div>
 
-    <!-- MODAL EDIT MEMO -->
     <div class="modal-overlay" id="editModal">
         <div class="modal edit-modal">
             <button class="modal-close" id="editModalClose">×</button>
@@ -335,7 +333,6 @@
         </div>
     </div>
 
-    <!-- MODAL PORTFOLIO -->
     <div class="modal-overlay" id="portfolioModal">
         <div class="modal portfolio-modal">
             <button class="modal-close" id="portfolioModalClose">×</button>
@@ -367,7 +364,6 @@
         </div>
     </div>
 
-    <!-- MODAL FORM LINK -->
     <div class="modal-overlay" id="linkFormModal">
         <div class="modal form-modal">
             <button class="modal-close" id="linkFormModalClose">×</button>
@@ -409,7 +405,6 @@
         </div>
     </div>
 
-    <!-- MODAL FORM SERTIFIKAT -->
     <div class="modal-overlay" id="certFormModal">
         <div class="modal form-modal">
             <button class="modal-close" id="certFormModalClose">×</button>
@@ -486,7 +481,6 @@
                 other: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>'
             };
 
-            // ===== NAVIGASI =====
             function showLandingPage() {
                 document.getElementById('landingPage').classList.add('show');
                 document.getElementById('homePage').classList.remove('show');
@@ -502,7 +496,6 @@
                 document.getElementById('menuContainer').classList.remove('hidden');
             }
 
-            // ===== AUTH STATE =====
             auth.onAuthStateChanged((user) => {
                 if (linksUnsubscribe) { linksUnsubscribe(); linksUnsubscribe = null; }
                 if (certsUnsubscribe) { certsUnsubscribe(); certsUnsubscribe = null; }
@@ -521,7 +514,6 @@
                 }
             });
 
-            // ===== PORTFOLIO REALTIME LISTENER =====
             function subscribePortfolioData() {
                 if (!currentUser) return;
                 const userRef = db.collection('users').doc(currentUser.uid);
@@ -541,7 +533,6 @@
                     }, (err) => console.error('Certs listener error:', err));
             }
 
-            // ===== AUTH MODAL =====
             function openAuthModal(tab) {
                 document.getElementById('authModal').classList.add('show');
                 switchAuthTab(tab || 'login');
@@ -639,7 +630,6 @@
             }
             function toggleMenu() { document.getElementById('dropdownMenu').classList.toggle('show'); }
 
-            // ===== PORTFOLIO MODAL =====
             function openPortfolioModal() {
                 document.getElementById('dropdownMenu').classList.remove('show');
                 if (!currentUser) return;
@@ -710,7 +700,6 @@
                 `).join('');
             }
 
-            // ===== LINK CRUD =====
             function openLinkForm(editId) {
                 document.getElementById('linkForm').reset();
                 document.getElementById('linkEditId').value = '';
@@ -763,7 +752,6 @@
                     .catch((err) => { console.error(err); alert('Gagal hapus: ' + err.message); });
             }
 
-            // ===== CERTIFICATE CRUD =====
             function fileToBase64(file) {
                 return new Promise((resolve, reject) => {
                     const reader = new FileReader();
@@ -909,7 +897,6 @@
                     .catch((err) => { console.error(err); alert('Gagal hapus: ' + err.message); });
             }
 
-            // ===== MEMO =====
             function handleSaveClick() {
                 const text = document.getElementById('transcript').value.trim();
                 if (!text) { updateStatus('Tidak ada teks untuk disimpan. Rekam atau ketik dulu!', 'error'); return; }
@@ -926,7 +913,6 @@
                     .catch((err) => updateStatus('Gagal update: ' + err.message, 'error'));
             }
 
-            // ===== SPEECH =====
             let recognition = null, isRecording = false, finalTranscript = '', retryCount = 0, currentMode = 'voice', voiceSupported = true;
             function initSpeechRecognition() {
                 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1031,7 +1017,6 @@
                     });
             }
 
-            // ===== EVENT LISTENERS =====
             document.querySelectorAll('.toggle-password').forEach(btn => {
                 btn.addEventListener('click', function() {
                     const targetId = this.getAttribute('data-target');
