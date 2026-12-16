@@ -1,12 +1,23 @@
+
 <?xml version='1.0' encoding='utf-8'?>
-<widget id="com.example.voicememo" version="1.0.0" xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
+<widget
+    id="com.example.voicememo"
+    version="1.0.0"
+    xmlns="http://www.w3.org/ns/widgets"
+    xmlns:cdv="http://cordova.apache.org/ns/1.0"
+    xmlns:android="http://schemas.android.com/apk/res/android">
+
     <name>VoiceMemo</name>
     <description>VoiceMemo to Text App</description>
+
     <author email="dev@cordova.apache.org" href="http://cordova.io">
         Apache Cordova Team
     </author>
+
     <content src="index.html" />
+
     <access origin="*" />
+
     <allow-intent href="http://*/*" />
     <allow-intent href="https://*/*" />
     <allow-intent href="tel:*" />
@@ -14,34 +25,53 @@
     <allow-intent href="mailto:*" />
     <allow-intent href="geo:*" />
 
-    <!-- PERMISSIONS -->
+    <!-- ANDROID CONFIGURATION -->
     <preference name="android-minSdkVersion" value="22" />
-    <preference name="android-targetSdkVersion" value="30" />
-    
-    <config-file target="AndroidManifest.xml" parent="/*">
-        <uses-permission android:name="android.permission.RECORD_AUDIO" />
-        <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-        <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-        <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-        <uses-permission android:name="android.permission.INTERNET" />
-    </config-file>
+    <preference name="android-targetSdkVersion" value="33" />
+    <preference name="android-compileSdkVersion" value="33" />
 
     <platform name="android">
+
         <allow-intent href="market:*" />
-        <config-file parent="/*" target="AndroidManifest.xml">
+
+        <!-- ANDROID PERMISSIONS -->
+        <config-file target="AndroidManifest.xml" parent="/*">
+
             <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
             <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-            <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-            <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+
             <uses-permission android:name="android.permission.INTERNET" />
+
+            <!-- Legacy storage permissions -->
+            <uses-permission
+                android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+                android:maxSdkVersion="32" />
+
+            <uses-permission
+                android:name="android.permission.READ_EXTERNAL_STORAGE"
+                android:maxSdkVersion="32" />
+
         </config-file>
+
     </platform>
 
+    <!-- IOS CONFIGURATION -->
     <platform name="ios">
+
         <allow-intent href="itms:*" />
         <allow-intent href="itms-apps:*" />
-        <config-file parent="NSMicrophoneUsageDescription" platform="ios" target="*-Info.plist">
-            <string>Aplikasi membutuhkan akses mikrofon untuk merekam suara</string>
+
+        <config-file
+            target="*-Info.plist"
+            parent="NSMicrophoneUsageDescription">
+
+            <string>
+                Aplikasi membutuhkan akses mikrofon untuk merekam suara.
+            </string>
+
         </config-file>
+
     </platform>
+
 </widget>
